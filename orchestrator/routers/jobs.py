@@ -53,7 +53,13 @@ async def start_planning(body: PlanJobRequest, background_tasks: BackgroundTasks
 
 async def _run_planning(body: PlanJobRequest):
     agent = PlannerAgent()
-    await agent.run(
-        {"project_id": body.project_id, "refined_spec": body.refined_spec},
-        emit_to_nestjs,
-    )
+    try:
+        await agent.run(
+            {"project_id": body.project_id, "refined_spec": body.refined_spec},
+            emit_to_nestjs,
+        )
+    except Exception as e:
+        await emit_to_nestjs("planning:error", {
+            "project_id": body.project_id,
+            "error": str(e),
+        })
