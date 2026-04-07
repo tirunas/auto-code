@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProjectsModule } from './projects/projects.module';
 import { PhasesModule } from './phases/phases.module';
+import { TicketsModule } from './tickets/tickets.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -15,6 +16,7 @@ import { AppService } from './app.service';
     }),
     ProjectsModule,
     PhasesModule,
+    TicketsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
