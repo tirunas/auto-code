@@ -1,43 +1,41 @@
-version: '3.9'
-
 services:
-  orchestrator:
-    build: ./orchestrator
+  redis:
+    image: redis:7.2-alpine
+    container_name: auto-code-redis
+    restart: unless-stopped
     ports:
-      - "8001:8001"
-    environment:
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - "6379:6379"
     volumes:
-      - ./orchestrator:/app
-    command: uvicorn main:app --host 0.0.0.0 --port 8001 --reload
+      - redis_data:/data
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
       retries: 5
 
   api:
     build: ./api
     ports:
-      - "3000:3000"
+      - "48000:48000"
     environment:
-      - ORCHESTRATOR_URL=http://orchestrator:8001
+      - ORCHESTRATOR_URL=http://host.docker.internal:48001
       - NODE_ENV=development
     volumes:
-      - ./api:/app
-      - /app/node_modules
-    depends_on:
-      orchestrator:
-        condition: service_healthy
+      - ./api/src:/app/src
+      - ./data/auto-code.sqlite:/app/auto-code.sqlite
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command: npm run start:dev
 
   web:
     build: ./web
     ports:
-      - "5173:5173"
+      - "48005:48005"
     volumes:
-      - ./web:/app
-      - /app/node_modules
+      - ./web/src:/app/src
     depends_on:
       - api
     command: npm run dev -- --host
+
+volumes:
+  redis_data:

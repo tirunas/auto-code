@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Ticket } from './ticket.entity';
+import { Phase } from '../phases/phase.entity';
 
 @Injectable()
 export class TicketsService {
@@ -42,5 +43,27 @@ export class TicketsService {
   createMany(tickets: { phaseId: string; title: string; description: string; acceptanceCriteria: string }[]): Promise<Ticket[]> {
     const entities = this.repo.create(tickets);
     return this.repo.save(entities);
+  }
+
+  async updateStatus(id: string, status: Ticket['status']): Promise<Ticket> {
+    const ticket = await this.findOne(id);
+    ticket.status = status;
+    return this.repo.save(ticket);
+  }
+
+  async findNextPending(projectId: string, featureId?: string): Promise<Ticket | null> {
+    const qb = this.repo
+      .createQueryBuilder('ticket')
+      .innerJoin(Phase, 'phase', 'phase.id = ticket.phaseId')
+      .where('phase.projectId = :projectId', { projectId })
+      .andWhere('ticket.status = :status', { status: 'pending' })
+      .orderBy('phase.order', 'ASC')
+      .addOrderBy('ticket.createdAt', 'ASC');
+
+    if (featureId) {
+      qb.andWhere('phase.featureId = :featureId', { featureId });
+    }
+
+    return (await qb.getOne()) ?? null;
   }
 }

@@ -1,5 +1,5 @@
 import { IsString, IsOptional, IsIn } from 'class-validator';
-import { ProjectStatus } from '../project.entity';
+import type { ProjectStatus } from '../project.entity';
 
 export class UpdateProjectDto {
   @IsString()

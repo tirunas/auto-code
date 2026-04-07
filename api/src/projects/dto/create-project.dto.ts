@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, MinLength } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, MinLength } from 'class-validator';
 
 export class CreateProjectDto {
   @IsString()
@@ -8,4 +8,8 @@ export class CreateProjectDto {
   @IsString()
   @MinLength(10)
   rawBrief: string;
+
+  @IsOptional()
+  @IsString()
+  workspacePath?: string;
 }

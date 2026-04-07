@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Project } from '../projects/project.entity';
+import { Feature } from '../features/feature.entity';
 
 export type PhaseStatus = 'pending' | 'in_progress' | 'done';
 
@@ -14,6 +15,13 @@ export class Phase {
   @ManyToOne(() => Project, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'projectId' })
   project: Project;
+
+  @Column('text', { nullable: true })
+  featureId: string | null;
+
+  @ManyToOne(() => Feature, { onDelete: 'CASCADE', nullable: true })
+  @JoinColumn({ name: 'featureId' })
+  feature: Feature;
 
   @Column()
   title: string;

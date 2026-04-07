@@ -1,18 +1,26 @@
+import asyncio
 import json
+import shutil
 import os
-import anthropic
 from typing import Callable, Awaitable
 from agents.base import BaseAgent
 from models.schemas import RefinedSpec, ProjectPlan
 
-SYSTEM_PROMPT = """You are a senior software architect creating a development plan.
-Given a validated project spec, break the project into phases, then break each phase into tickets.
+SYSTEM_PROMPT = """You are a senior software architect creating a detailed, granular development plan.
+Given a validated project spec, break the project into phases, then break each phase into small, focused tickets.
 
 Each ticket must have:
-- title: short imperative title
-- description: what needs to be done
-- acceptance_criteria: how to verify it is done
+- title: short imperative title (e.g. "Add POST /api/users endpoint")
+- description: detailed technical description including exact files, functions, data models, API contracts, libraries
+- acceptance_criteria: specific, testable criteria
 - complexity: one of 'small', 'medium', 'large'
+
+Rules:
+- Phases = logical milestones (Setup, DB/Models, Auth, API, UI, Integration, Tests)
+- Each ticket = ONE focused unit of work
+- Descriptions must be specific enough for zero-context implementation
+- Target enterprise-grade, production-quality, performant and secure code in every ticket
+- Scale tickets to actual scope (small feature: 3-5, full SaaS: 30-50+)
 
 Return ONLY a JSON object wrapped in <plan> tags:
 <plan>
@@ -21,22 +29,24 @@ Return ONLY a JSON object wrapped in <plan> tags:
     {
       "title": "Phase N: Name",
       "order": N,
-      "tickets": [...]
+      "tickets": [
+        {
+          "title": "...",
+          "description": "...",
+          "acceptance_criteria": "...",
+          "complexity": "small|medium|large"
+        }
+      ]
     }
   ]
 }
 </plan>
-
-Rules:
-- Phases should be logical milestones (e.g., Setup, Auth, Core Features, Testing)
-- Tickets should be small enough to complete in 1-4 hours
-- Order phases from foundation to features
 """
 
 
 class PlannerAgent(BaseAgent):
     def __init__(self):
-        self.client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
+        self.claude_bin = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
 
     async def run(
         self,
@@ -44,30 +54,42 @@ class PlannerAgent(BaseAgent):
         ws_callback: Callable[[str, dict], Awaitable[None]],
     ) -> ProjectPlan:
         project_id = input["project_id"]
+        feature_id = input.get("feature_id")
         spec: RefinedSpec = input["refined_spec"]
 
-        await ws_callback("planning:started", {"project_id": project_id})
+        await ws_callback("planning:started", {"project_id": project_id, "feature_id": feature_id})
 
         spec_text = json.dumps(spec.model_dump(), indent=2)
+        autocode_md = input.get("autocode_md", "")
+        context_section = f"\nProject context (AUTOCODE.md):\n{autocode_md}\n\n" if autocode_md else ""
 
-        response = self.client.messages.create(
-            model="claude-sonnet-4-6",
-            max_tokens=4096,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": f"Project spec:\n\n{spec_text}"}],
+        prompt = f"{SYSTEM_PROMPT}\n\n{context_section}Project spec:\n\n{spec_text}"
+
+        proc = await asyncio.create_subprocess_exec(
+            self.claude_bin, "-p", prompt,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
         )
 
-        text = response.content[0].text
+        output_chunks = []
+        async for line in proc.stdout:
+            decoded = line.decode("utf-8", errors="replace").rstrip()
+            if decoded:
+                output_chunks.append(decoded)
 
-        if "<plan>" not in text:
-            raise RuntimeError("PlannerAgent: model did not return a <plan> block")
+        await proc.wait()
+        full_output = "\n".join(output_chunks)
 
-        plan_json = text.split("<plan>")[1].split("</plan>")[0].strip()
+        if "<plan>" not in full_output:
+            raise RuntimeError(f"PlannerAgent: claude did not return a <plan> block. Output: {full_output[:500]}")
+
+        plan_json = full_output.split("<plan>")[1].split("</plan>")[0].strip()
         plan_data = json.loads(plan_json)
         plan = ProjectPlan(**plan_data)
 
         await ws_callback("planning:complete", {
             "project_id": project_id,
+            "feature_id": feature_id,
             "plan": plan.model_dump(),
         })
 

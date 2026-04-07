@@ -1,1 +1,6 @@
 .worktrees/
+.env
+.DS_Store
+data/
+orchestrator/.venv/
+api/src/test-results/

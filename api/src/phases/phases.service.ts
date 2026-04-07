@@ -10,13 +10,17 @@ export class PhasesService {
     private readonly repo: Repository<Phase>,
   ) {}
 
-  create(dto: { projectId: string; title: string; order: number }): Promise<Phase> {
+  create(dto: { projectId: string; title: string; order: number; featureId?: string }): Promise<Phase> {
     const phase = this.repo.create(dto);
     return this.repo.save(phase);
   }
 
   findByProject(projectId: string): Promise<Phase[]> {
     return this.repo.find({ where: { projectId }, order: { order: 'ASC' } });
+  }
+
+  findByFeature(featureId: string): Promise<Phase[]> {
+    return this.repo.find({ where: { featureId }, order: { order: 'ASC' } });
   }
 
   async findOne(id: string): Promise<Phase> {

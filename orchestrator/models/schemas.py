@@ -4,7 +4,9 @@ from typing import Optional, List
 
 class RefineJobRequest(BaseModel):
     project_id: str
+    feature_id: Optional[str] = None
     raw_brief: str
+    workspace_path: Optional[str] = None
 
 
 class RefinedSpec(BaseModel):
@@ -17,6 +19,7 @@ class RefinedSpec(BaseModel):
 
 class PlanJobRequest(BaseModel):
     project_id: str
+    feature_id: Optional[str] = None
     refined_spec: RefinedSpec
 
 

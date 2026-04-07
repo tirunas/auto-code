@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },
-  server: { port: 5173 },
+  server: { port: 48005 },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/__tests__/setup.ts'],

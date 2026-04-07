@@ -1,7 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
-import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
-import { Input } from '@/components/ui/input'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { getSocket, joinProject } from '../lib/socket'
 
 interface Message {
@@ -11,18 +8,24 @@ interface Message {
 
 interface Props {
   projectId: string
+  featureId?: string
   onComplete: (spec: Record<string, unknown>) => void
   onBriefSubmit?: (brief: string) => void
-  simulatedQuestion?: string  // for testing only
+  simulatedQuestion?: string
+  initialBrief?: string
 }
 
-export function RefinementChat({ projectId, onComplete, onBriefSubmit, simulatedQuestion }: Props) {
+export function RefinementChat({ projectId, onComplete, onBriefSubmit, simulatedQuestion, initialBrief }: Props) {
   const [brief, setBrief] = useState('')
-  const [submitted, setSubmitted] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([])
+  const [submitted, setSubmitted] = useState(() => !!initialBrief)
+  const [messages, setMessages] = useState<Message[]>(() =>
+    initialBrief ? [{ role: 'user', content: initialBrief }] : []
+  )
   const [answer, setAnswer] = useState('')
   const [waitingForAnswer, setWaitingForAnswer] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const onCompleteRef = useRef(onComplete)
+  useEffect(() => { onCompleteRef.current = onComplete }, [onComplete])
 
   useEffect(() => {
     if (simulatedQuestion) {
@@ -35,24 +38,28 @@ export function RefinementChat({ projectId, onComplete, onBriefSubmit, simulated
   useEffect(() => {
     if (!submitted) return
     const socket = getSocket()
-    joinProject(projectId)
 
-    socket.on('refinement:question', (data: { question: string }) => {
+    // Set up listeners BEFORE joining so no events are missed
+    const onQuestion = (data: { question: string }) => {
       setMessages(prev => [...prev, { role: 'agent', content: data.question }])
       setWaitingForAnswer(true)
-    })
-
-    socket.on('refinement:complete', (data: { spec: Record<string, unknown> }) => {
+    }
+    const onComplete = (data: { spec: Record<string, unknown> }) => {
       setMessages(prev => [...prev, { role: 'agent', content: 'Great! I have everything I need. Generating your project plan...' }])
       setWaitingForAnswer(false)
-      onComplete(data.spec)
-    })
+      onCompleteRef.current(data.spec)
+    }
+
+    socket.on('refinement:question', onQuestion)
+    socket.on('refinement:complete', onComplete)
+
+    joinProject(projectId)
 
     return () => {
-      socket.off('refinement:question')
-      socket.off('refinement:complete')
+      socket.off('refinement:question', onQuestion)
+      socket.off('refinement:complete', onComplete)
     }
-  }, [submitted, projectId, onComplete])
+  }, [submitted, projectId])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' })
@@ -65,66 +72,134 @@ export function RefinementChat({ projectId, onComplete, onBriefSubmit, simulated
     onBriefSubmit?.(brief)
   }
 
-  function handleSendAnswer() {
-    if (!answer.trim()) return
-    setMessages(prev => [...prev, { role: 'user', content: answer }])
-    getSocket().emit('refinement:answer', { projectId, answer })
-    setAnswer('')
-    setWaitingForAnswer(false)
-  }
-
   if (!submitted) {
     return (
       <div className="space-y-4">
-        <Textarea
-          placeholder="Describe your project idea..."
+        <textarea
+          placeholder="Describe your project idea in detail..."
           value={brief}
           onChange={e => setBrief(e.target.value)}
           rows={6}
-          className="resize-none"
+          className="w-full px-4 py-3 rounded-lg text-sm outline-none transition-all resize-none"
+          style={{
+            background: 'var(--card)',
+            border: '1px solid var(--border)',
+            color: 'var(--foreground)',
+            fontFamily: 'var(--font-sans)',
+          }}
+          onFocus={e => { e.currentTarget.style.borderColor = 'rgba(0,210,255,0.5)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,210,255,0.08)' }}
+          onBlur={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.boxShadow = 'none' }}
         />
-        <Button onClick={handleSubmitBrief} disabled={!brief.trim()}>
-          Submit
-        </Button>
+        <button
+          onClick={handleSubmitBrief}
+          disabled={!brief.trim()}
+          className="px-5 py-2.5 text-sm font-medium rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+          style={{
+            background: brief.trim() ? 'var(--primary)' : 'var(--secondary)',
+            color: brief.trim() ? 'var(--primary-foreground)' : 'var(--muted-foreground)',
+            fontFamily: 'var(--font-mono)',
+          }}
+          onMouseEnter={e => { if (brief.trim()) e.currentTarget.style.boxShadow = '0 0 20px rgba(0,210,255,0.4)' }}
+          onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none' }}
+        >
+          submit brief →
+        </button>
       </div>
     )
   }
 
   return (
     <div className="space-y-4">
-      <div className="border rounded-lg p-4 h-96 overflow-y-auto space-y-3 bg-muted/20">
+      <div
+        className="rounded-xl p-4 h-96 overflow-y-auto space-y-4"
+        style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
+      >
         {messages.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            {msg.role === 'agent' && (
+              <div
+                className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center mr-2 mt-0.5"
+                style={{ background: 'rgba(0,210,255,0.15)', border: '1px solid rgba(0,210,255,0.3)' }}
+              >
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--primary)' }}>ai</span>
+              </div>
+            )}
             <div
-              className={`max-w-[80%] rounded-lg px-4 py-2 text-sm ${
+              className="max-w-[80%] rounded-xl px-4 py-2.5 text-sm leading-relaxed"
+              style={
                 msg.role === 'user'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-background border'
-              }`}
+                  ? { background: 'rgba(0,210,255,0.12)', color: 'var(--foreground)', border: '1px solid rgba(0,210,255,0.2)' }
+                  : { background: 'var(--secondary)', color: 'var(--foreground)', border: '1px solid var(--border)' }
+              }
             >
               {msg.content}
             </div>
           </div>
         ))}
         {!waitingForAnswer && messages.length > 0 && messages[messages.length - 1].role === 'user' && (
-          <div className="text-xs text-muted-foreground text-center animate-pulse">Agent is thinking...</div>
+          <div className="flex justify-start">
+            <div
+              className="w-6 h-6 rounded-full flex items-center justify-center mr-2"
+              style={{ background: 'rgba(0,210,255,0.15)', border: '1px solid rgba(0,210,255,0.3)' }}
+            >
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--primary)' }}>ai</span>
+            </div>
+            <div
+              className="px-4 py-2.5 rounded-xl text-sm"
+              style={{ background: 'var(--secondary)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}
+            >
+              <span className="inline-flex gap-1">
+                <span className="animate-bounce" style={{ animationDelay: '0ms' }}>·</span>
+                <span className="animate-bounce" style={{ animationDelay: '150ms' }}>·</span>
+                <span className="animate-bounce" style={{ animationDelay: '300ms' }}>·</span>
+              </span>
+            </div>
+          </div>
         )}
         <div ref={messagesEndRef} />
       </div>
 
       {waitingForAnswer && (
         <div className="flex gap-2">
-          <Input
+          <input
             value={answer}
             onChange={e => setAnswer(e.target.value)}
             placeholder="Your answer..."
+            className="flex-1 px-4 py-2.5 rounded-lg text-sm outline-none transition-all"
+            style={{
+              background: 'var(--card)',
+              border: '1px solid var(--border)',
+              color: 'var(--foreground)',
+              fontFamily: 'var(--font-sans)',
+            }}
+            onFocus={e => { e.currentTarget.style.borderColor = 'rgba(0,210,255,0.5)' }}
+            onBlur={e => { e.currentTarget.style.borderColor = 'var(--border)' }}
             onKeyDown={e => e.key === 'Enter' && handleSendAnswer()}
           />
-          <Button onClick={handleSendAnswer} disabled={!answer.trim()}>
-            Send
-          </Button>
+          <button
+            onClick={handleSendAnswer}
+            disabled={!answer.trim()}
+            className="px-4 py-2.5 text-sm font-medium rounded-lg transition-all disabled:opacity-40"
+            style={{
+              background: 'var(--primary)',
+              color: 'var(--primary-foreground)',
+              fontFamily: 'var(--font-mono)',
+            }}
+            onMouseEnter={e => { if (answer.trim()) e.currentTarget.style.boxShadow = '0 0 16px rgba(0,210,255,0.4)' }}
+            onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none' }}
+          >
+            send
+          </button>
         </div>
       )}
     </div>
   )
+
+  function handleSendAnswer() {
+    if (!answer.trim()) return
+    setMessages(prev => [...prev, { role: 'user', content: answer }])
+    getSocket().emit('refinement:answer', { projectId, featureId, answer })
+    setAnswer('')
+    setWaitingForAnswer(false)
+  }
 }

@@ -16,6 +16,9 @@ export class Project {
   @Column('text', { nullable: true })
   refinedSpec: string | null;
 
+  @Column('text', { nullable: true })
+  workspacePath: string | null;
+
   @Column({ default: 'draft' })
   status: ProjectStatus;
 
