@@ -20,11 +20,6 @@ export function NewProject() {
     },
   })
 
-  function handleBriefSubmit(brief: string) {
-    if (!title.trim()) return
-    createMutation.mutate({ title, rawBrief: brief })
-  }
-
   function handleRefinementComplete() {
     if (projectId) navigate(`/projects/${projectId}/board`)
   }
@@ -53,6 +48,10 @@ export function NewProject() {
             <RefinementChat
               projectId="pending"
               onComplete={() => {}}
+              onBriefSubmit={brief => {
+                if (!title.trim()) return
+                createMutation.mutate({ title, rawBrief: brief })
+              }}
             />
           </div>
         </div>

@@ -12,10 +12,11 @@ interface Message {
 interface Props {
   projectId: string
   onComplete: (spec: Record<string, unknown>) => void
+  onBriefSubmit?: (brief: string) => void
   simulatedQuestion?: string  // for testing only
 }
 
-export function RefinementChat({ projectId, onComplete, simulatedQuestion }: Props) {
+export function RefinementChat({ projectId, onComplete, onBriefSubmit, simulatedQuestion }: Props) {
   const [brief, setBrief] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
@@ -61,6 +62,7 @@ export function RefinementChat({ projectId, onComplete, simulatedQuestion }: Pro
     if (!brief.trim()) return
     setMessages([{ role: 'user', content: brief }])
     setSubmitted(true)
+    onBriefSubmit?.(brief)
   }
 
   function handleSendAnswer() {
