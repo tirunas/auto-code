@@ -4,6 +4,7 @@ import { ProjectsModule } from './projects/projects.module';
 import { PhasesModule } from './phases/phases.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { OrchestratorModule } from './orchestrator/orchestrator.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -19,6 +20,7 @@ import { AppService } from './app.service';
     PhasesModule,
     TicketsModule,
     NotificationsModule,
+    OrchestratorModule,
   ],
   controllers: [AppController],
   providers: [AppService],
