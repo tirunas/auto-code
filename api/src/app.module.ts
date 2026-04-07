@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProjectsModule } from './projects/projects.module';
+import { PhasesModule } from './phases/phases.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -13,6 +14,7 @@ import { AppService } from './app.service';
       synchronize: true,
     }),
     ProjectsModule,
+    PhasesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
