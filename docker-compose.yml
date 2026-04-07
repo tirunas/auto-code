@@ -10,6 +10,11 @@ services:
     volumes:
       - ./orchestrator:/app
     command: uvicorn main:app --host 0.0.0.0 --port 8001 --reload
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   api:
     build: ./api
@@ -22,7 +27,8 @@ services:
       - ./api:/app
       - /app/node_modules
     depends_on:
-      - orchestrator
+      orchestrator:
+        condition: service_healthy
     command: npm run start:dev
 
   web:
